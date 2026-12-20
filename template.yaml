@@ -1,0 +1,59 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: CloudPulse - Serverless API Uptime & Latency Monitor
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 15
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref MonitorsTable
+
+Resources:
+  MonitorsTable:
+    Type: AWS::Serverless::SimpleTable
+    Properties:
+      TableName: CloudPulseMonitors
+      PrimaryKey:
+        Name: id
+        Type: String
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: backend.api.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref MonitorsTable
+      Events:
+        ListMonitors:
+          Type: Api
+          Properties:
+            Path: /monitors
+            Method: get
+        CreateMonitor:
+          Type: Api
+          Properties:
+            Path: /monitors
+            Method: post
+        DeleteMonitor:
+          Type: Api
+          Properties:
+            Path: /monitors/{id}
+            Method: delete
+
+  ScheduledMonitorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: backend.monitor.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref MonitorsTable
+      Events:
+        EveryFiveMinutes:
+          Type: Schedule
+          Properties:
+            Schedule: rate(5 minutes)
